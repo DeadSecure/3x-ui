@@ -8,16 +8,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MHSanaei/3x-ui/releases"><img src="https://img.shields.io/github/v/release/mhsanaei/3x-ui" alt="Release"></a>
-  <a href="https://github.com/MHSanaei/3x-ui/actions"><img src="https://img.shields.io/github/actions/workflow/status/mhsanaei/3x-ui/release.yml.svg" alt="Build"></a>
-  <a href="#"><img src="https://img.shields.io/github/go-mod/go-version/mhsanaei/3x-ui.svg" alt="GO Version"></a>
-  <a href="https://github.com/MHSanaei/3x-ui/releases/latest"><img src="https://img.shields.io/github/downloads/mhsanaei/3x-ui/total.svg" alt="Downloads"></a>
+  <a href="https://github.com/DeadSecure/3x-ui/releases"><img src="https://img.shields.io/github/v/release/DeadSecure/3x-ui" alt="Release"></a>
+  <a href="https://github.com/DeadSecure/3x-ui/actions"><img src="https://img.shields.io/github/actions/workflow/status/DeadSecure/3x-ui/release.yml.svg" alt="Build"></a>
+  <a href="#"><img src="https://img.shields.io/github/go-mod/go-version/DeadSecure/3x-ui.svg" alt="GO Version"></a>
+  <a href="https://github.com/DeadSecure/3x-ui/releases/latest"><img src="https://img.shields.io/github/downloads/DeadSecure/3x-ui/total.svg" alt="Downloads"></a>
   <a href="https://www.gnu.org/licenses/gpl-3.0.en.html"><img src="https://img.shields.io/badge/license-GPL%20V3-blue.svg?longCache=true" alt="License"></a>
-  <a href="https://pkg.go.dev/github.com/mhsanaei/3x-ui/v3"><img src="https://pkg.go.dev/badge/github.com/mhsanaei/3x-ui/v3.svg" alt="Go Reference"></a>
-  <a href="https://docs.sanaei.dev"><img src="https://img.shields.io/badge/docs-docs.sanaei.dev-22d3ee" alt="Documentation"></a>
 </p>
 
-**3X-UI** is an advanced, open-source web control panel for managing [Xray-core](https://github.com/XTLS/Xray-core) servers. It provides a clean, multi-language interface for deploying, configuring, and monitoring a wide range of proxy and VPN protocols — from a single VPS to multi-node deployments.
+**3X-UI (Clean / Sponsor-Free Fork)** is a clean fork of [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) with all in-panel sponsor fetching, public `/sponsors` endpoints, and sponsor UI banners completely removed — while keeping 100% database and configuration compatibility with upstream.
 
 Built as an enhanced fork of the original X-UI project, 3X-UI adds broader protocol support, improved stability, per-client traffic accounting, and many quality-of-life features.
 
@@ -71,25 +69,86 @@ Built as an enhanced fork of the original X-UI project, 3X-UI adds broader proto
 
 </details>
 
-## Quick Start
+## Quick Start (Choose Your Install Method)
+
+### Option 1: One-Line Linux Installer (Recommended)
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh)
+bash <(curl -Ls https://raw.githubusercontent.com/DeadSecure/3x-ui/main/install.sh)
 ```
 
-To install a specific version, append its tag (e.g. `v3.7.0`):
+To install a specific version, append its tag (e.g. `v3.12.0`):
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh) v3.7.0
+bash <(curl -Ls https://raw.githubusercontent.com/DeadSecure/3x-ui/main/install.sh) v3.12.0
 ```
 
-To install the rolling **dev** build (latest per-commit pre-release from `main`, not a stable release), pass `dev-latest`:
+To install the rolling **dev** build (latest per-commit pre-release from `main`), pass `dev-latest`:
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh) dev-latest
+bash <(curl -Ls https://raw.githubusercontent.com/DeadSecure/3x-ui/main/install.sh) dev-latest
 ```
 
-During installation a random username, password, and access path are generated. After installation, run `x-ui` to open the management menu, where you can start/stop the service, view or reset your login credentials, manage SSL certificates, and more.
+### Option 2: Docker / Docker Compose (Prebuilt Multi-Arch Image)
+
+Using Docker Compose (pulls `ghcr.io/deadsecure/3x-ui:latest`, or pass `--build` to build locally):
+
+```bash
+git clone https://github.com/DeadSecure/3x-ui.git
+cd 3x-ui
+docker compose pull
+docker compose up -d
+```
+
+Or using `docker run`:
+
+```bash
+docker run -d \
+  --name 3xui_app \
+  --restart unless-stopped \
+  --cap-add=NET_ADMIN \
+  --cap-add=NET_RAW \
+  -p 2053:2053 \
+  -v "$PWD/db/:/etc/x-ui/" \
+  -v "$PWD/cert/:/root/cert/" \
+  -v "$PWD/acme/:/root/.acme.sh/" \
+  ghcr.io/deadsecure/3x-ui:latest
+```
+
+### Option 3: Prebuilt Release Archives (Linux & Windows) or Build From Source
+
+Download the prebuilt archive and `.sha256` checksum for your architecture (`amd64`, `arm64`, `armv7`, `armv6`, `armv5`, `386`, `s390x`, or Windows `amd64`) from the [Releases page](https://github.com/DeadSecure/3x-ui/releases).
+
+To build locally from source:
+
+```bash
+git clone https://github.com/DeadSecure/3x-ui.git
+cd 3x-ui
+(cd frontend && npm ci && npm run build)
+CGO_ENABLED=1 go build -ldflags "-w -s" -o x-ui .
+```
+
+## Switching From Upstream `MHSanaei/3x-ui` (Zero Data Loss)
+
+If you already have `MHSanaei/3x-ui` installed on your VPS, you can switch directly to this sponsor-free fork **without losing your database, inbounds, clients, certificates, or settings**:
+
+* **Existing Linux VPS install** (SQLite or PostgreSQL):
+  ```bash
+  # Optional safety backup (SQLite)
+  cp /etc/x-ui/x-ui.db /etc/x-ui/x-ui.db.bak
+
+  # Switch in-place to DeadSecure/3x-ui (keeps all data, certs, and settings)
+  bash <(curl -Ls https://raw.githubusercontent.com/DeadSecure/3x-ui/main/update.sh)
+  ```
+  All future updates via `x-ui update` or the in-panel updater will automatically stay on `DeadSecure/3x-ui`.
+
+* **Existing Docker / Docker Compose install:**
+  Update the image from `ghcr.io/mhsanaei/3x-ui` (or `hsanaeii/3x-ui`) to `ghcr.io/deadsecure/3x-ui:latest` while keeping the same volumes (`/etc/x-ui/`, `/root/cert/`, `/root/.acme.sh/`), then run:
+  ```bash
+  docker compose pull && docker compose up -d
+  ```
+
+During a fresh installation a random username, password, and access path are generated. After installation, run `x-ui` to open the management menu, where you can start/stop the service, view or reset your login credentials, manage SSL certificates, and more.
 
 Every release asset is published with a `.sha256` sum next to it. Both `install.sh` and the updater verify the archive against that sum and abort on a mismatch.
 
@@ -146,7 +205,7 @@ docker compose --profile postgres up -d
 The image bundles Fail2ban (enabled by default) to enforce per-client **IP limits**. Fail2ban bans offenders with `iptables`, which requires the `NET_ADMIN` capability. `docker-compose.yml` already grants it via `cap_add`; if you start the container with `docker run` instead, add the capabilities yourself, otherwise bans are logged but never applied:
 
 ```bash
-docker run -d --cap-add=NET_ADMIN --cap-add=NET_RAW ... ghcr.io/mhsanaei/3x-ui
+docker run -d --cap-add=NET_ADMIN --cap-add=NET_RAW ... ghcr.io/deadsecure/3x-ui:latest
 ```
 
 ## Environment Variables

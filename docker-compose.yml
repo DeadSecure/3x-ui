@@ -1,5 +1,6 @@
 services:
   3xui:
+    image: ghcr.io/deadsecure/3x-ui:latest
     build:
       context: .
       dockerfile: ./Dockerfile
