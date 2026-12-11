@@ -1,24 +1,8 @@
 name: CI
 
 on:
+  workflow_dispatch:
   pull_request:
-    paths:
-      - "**.go"
-      - "go.mod"
-      - "go.sum"
-      - "frontend/**"
-      - ".nvmrc"
-      - "Makefile"
-      - "install.sh"
-      - "deploy/test/installer-panel-port.sh"
-      - ".github/workflows/ci.yml"
-      - "x-ui.sh"
-      - "scripts/lib/ip-ssl.sh"
-      - "scripts/sync-ip-ssl-helpers.sh"
-      - "scripts/test/**"
-  push:
-    branches:
-      - main
     paths:
       - "**.go"
       - "go.mod"
