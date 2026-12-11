@@ -9,6 +9,18 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 )
 
+// DropSnapshotRevisionTriggers drops snapshot and membership revision triggers
+// before DDL that recreates inbounds or clients tables on SQLite.
+func DropSnapshotRevisionTriggers(db *gorm.DB) error {
+	return dropSnapshotRevisionTriggers(db)
+}
+
+// MigrateSnapshotRevisions installs snapshot and membership revision triggers
+// and backfills revision tokens for existing rows.
+func MigrateSnapshotRevisions(db *gorm.DB) error {
+	return migrateSnapshotRevisions(db)
+}
+
 // SQLite trigger bodies can also refer to retired columns; clear old definitions before DDL.
 func dropSnapshotRevisionTriggers(db *gorm.DB) error {
 	return db.Transaction(func(tx *gorm.DB) error {

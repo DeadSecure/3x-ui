@@ -212,3 +212,84 @@ func TestMigrateDBRollsBackRequirementsWhenTrafficCleanupFails(t *testing.T) {
 		t.Fatalf("retried migration left %d orphaned stats: %v", remaining, err)
 	}
 }
+
+func TestMigrateDBSQLiteDropsLegacyAllTimeColumnsWithMembershipTriggers(t *testing.T) {
+	if config.GetDBKind() == database.DialectPostgres {
+		t.Skip("SQLite-only legacy all_time DropColumn trigger regression test")
+	}
+	db := initNodeSnapshotDB(t, filepath.Join(t.TempDir(), "migration-legacy-all-time.db"))
+	ib := model.Inbound{
+		UserId:         1,
+		Tag:            "v2-legacy-inbound",
+		Port:           24444,
+		Protocol:       model.VLESS,
+		Enable:         true,
+		Settings:       `{"clients":[{"id":"11111111-1111-1111-1111-111111111111","email":"legacy@example.test","enable":true}]}`,
+		StreamSettings: `{"network":"tcp"}`,
+	}
+	if err := db.Create(&ib).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&xray.ClientTraffic{
+		InboundId: ib.Id,
+		Enable:    true,
+		Email:     "legacy@example.test",
+		Up:        1234,
+		Down:      5678,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a pre-v3.x (e.g. v2.9.4) SQLite schema that still has all_time columns.
+	if err := db.Exec("ALTER TABLE inbounds ADD COLUMN all_time integer DEFAULT 0").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("ALTER TABLE client_traffics ADD COLUMN all_time integer DEFAULT 0").Error; err != nil {
+		t.Fatal(err)
+	}
+
+	svc := &InboundService{}
+	if err := svc.MigrateDB(); err != nil {
+		t.Fatalf("MigrateDB failed on SQLite with legacy all_time columns: %v", err)
+	}
+
+	if db.Migrator().HasColumn(&model.Inbound{}, "all_time") {
+		t.Fatal("inbounds.all_time column was not dropped")
+	}
+	if db.Migrator().HasColumn(&xray.ClientTraffic{}, "all_time") {
+		t.Fatal("client_traffics.all_time column was not dropped")
+	}
+
+	// Verify existing inbound, client record, and traffic data survived intact.
+	var stored model.Inbound
+	if err := db.First(&stored, ib.Id).Error; err != nil || stored.Tag != "v2-legacy-inbound" {
+		t.Fatalf("inbound lost after migration: %+v err=%v", stored, err)
+	}
+	if row := readTraffic(t, db, "legacy@example.test"); row.Up != 1234 || row.Down != 5678 {
+		t.Fatalf("client traffic lost after migration: %+v", row)
+	}
+
+	// Verify snapshot_revision and membership_revision triggers are still installed.
+	var triggers []string
+	if err := db.Raw("SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE 'snapshot_revision_%' OR name LIKE 'membership_revision_%') ORDER BY name").Scan(&triggers).Error; err != nil {
+		t.Fatal(err)
+	}
+	expectedTriggers := map[string]bool{
+		"snapshot_revision_inbounds_insert":          false,
+		"snapshot_revision_inbounds_update":          false,
+		"membership_revision_client_inbounds_insert": false,
+		"membership_revision_client_inbounds_delete": false,
+		"membership_revision_client_inbounds_update": false,
+		"membership_revision_inbounds_insert":        false,
+		"membership_revision_inbounds_delete":        false,
+	}
+	for _, name := range triggers {
+		if _, ok := expectedTriggers[name]; ok {
+			expectedTriggers[name] = true
+		}
+	}
+	for name, found := range expectedTriggers {
+		if !found {
+			t.Errorf("trigger %q missing after migration (have: %v)", name, triggers)
+		}
+	}
+}

@@ -126,12 +126,21 @@ func (s *InboundService) MigrationRequirements() error {
 
 func (s *InboundService) migrationRequirements(tx *gorm.DB) (err error) {
 	if tx.Name() == database.DialectSQLite && tx.Migrator().HasColumn(&model.Inbound{}, "all_time") {
-		if err = tx.Migrator().DropColumn(&model.Inbound{}, "all_time"); err != nil {
+		// Use SQLite's native DROP COLUMN (3.35+) instead of GORM's table-recreation
+		// DropColumn, which drops/renames inbounds (failing while client_inbounds
+		// membership triggers reference inbounds and dropping table indexes).
+		if err = database.DropSnapshotRevisionTriggers(tx); err != nil {
+			return
+		}
+		if err = tx.Exec("ALTER TABLE inbounds DROP COLUMN all_time").Error; err != nil {
+			return
+		}
+		if err = database.MigrateSnapshotRevisions(tx); err != nil {
 			return
 		}
 	}
 	if tx.Name() == database.DialectSQLite && tx.Migrator().HasColumn(&xray.ClientTraffic{}, "all_time") {
-		if err = tx.Migrator().DropColumn(&xray.ClientTraffic{}, "all_time"); err != nil {
+		if err = tx.Exec("ALTER TABLE client_traffics DROP COLUMN all_time").Error; err != nil {
 			return
 		}
 	}
